@@ -11,6 +11,35 @@ from .ghost import GhostIndex
 from .errors import GhostError
 from . import __version__
 
+HELP = """\
+Commit and push files without touching your working folder or current branch.
+
+Prepare a commit:
+  add           Add a file from disk, or from standard input
+  add-content   Add a file from text that you type
+  remove        Delete a file in the commit, but keep it on disk
+  reset         Discard everything prepared so far
+
+Check it:
+  status        List the prepared files
+  diff          Show the prepared changes line by line
+
+Save and share it:
+  commit        Create the commit and print its ID
+  push          Send a commit to a branch on origin
+  apply         Copy a commit's changes into your working folder
+"""
+
+EPILOG = """\
+example:
+  git-ghost add report.pdf --relpath reports/latest.pdf
+  git-ghost commit -m "Update report"
+  git-ghost push <commit ID> main
+
+Run 'git-ghost <command> --help' for details about one command.
+Several jobs in one repository? Give each its own GIT_GHOST_SESSION name.
+"""
+
 
 def main() -> None:
     # Same bytes on every system: UTF-8 and plain newlines, like git itself.
@@ -19,12 +48,10 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(
         prog="git-ghost",
-        description="Atomic, working-tree-free git commits using plumbing commands.",
-        epilog=(
-            "Staged changes are kept in a separate index until you commit or reset. "
-            "Only 'apply' changes your files. Set GIT_GHOST_SESSION to a name of its "
-            "own for each job, if several jobs use the same repository at once."
-        ),
+        usage="git-ghost [-C REPO] <command> [options]",
+        description=HELP,
+        epilog=EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument(
@@ -33,52 +60,102 @@ def main() -> None:
         help="Path to the git repository (default: current directory)",
     )
 
-    sub = parser.add_subparsers(dest="command", required=True)
+    # The commands are listed in HELP, in groups, which argparse cannot do itself.
+    sub = parser.add_subparsers(
+        dest="command", metavar="command", prog="git-ghost", help=argparse.SUPPRESS
+    )
+
+    def command(name: str, description: str, example: str, **kwargs) -> argparse.ArgumentParser:
+        return sub.add_parser(
+            name,
+            description=description,
+            epilog=f"example:\n  git-ghost {name}{example}",
+            formatter_class=argparse.RawDescriptionHelpFormatter,
+            **kwargs,
+        )
 
     staging = argparse.ArgumentParser(add_help=False)
     staging.add_argument("--base", help="Commit or branch to build on (default: HEAD)")
     mode_help = "File mode, such as 100755 (default: as it is now, or 100644 if new)"
 
     # add
-    p_add = sub.add_parser("add", parents=[staging], help="Stage file content in the ghost index")
+    p_add = command(
+        "add",
+        "Add a file to the next ghost commit. Your own staged changes stay as they are.",
+        " dist/report.pdf --relpath reports/latest.pdf",
+        parents=[staging],
+    )
     p_add.add_argument("path", help="File path (read from disk) or '-' for stdin")
-    p_add.add_argument("--relpath", help="Override the relative path in the repo")
+    p_add.add_argument("--relpath", help="Path to give the file in the repo")
     p_add.add_argument("--mode", help=mode_help)
 
     # add-content
-    p_addc = sub.add_parser("add-content", parents=[staging], help="Stage inline content in the ghost index")
-    p_addc.add_argument("content", help="Content to commit")
-    p_addc.add_argument("path", help="Relative path in the repo")
+    p_addc = command(
+        "add-content",
+        "Add a file to the next ghost commit from text, without creating it on disk.",
+        ' "version 1.2" VERSION.txt',
+        parents=[staging],
+    )
+    p_addc.add_argument("content", help="Text to put in the file")
+    p_addc.add_argument("path", help="Path of the file in the repo")
     p_addc.add_argument("--mode", help=mode_help)
 
     # remove
-    p_rm = sub.add_parser("remove", parents=[staging], help="Stage a file deletion")
-    p_rm.add_argument("path", help="Path to remove")
+    p_rm = command(
+        "remove",
+        "Delete a file in the next ghost commit. The file on your disk stays.",
+        " old/notes.txt",
+        parents=[staging],
+    )
+    p_rm.add_argument("path", help="Path of the file in the repo")
 
     # status
-    sub.add_parser("status", help="Show staged changes in the ghost index")
+    command(
+        "status",
+        "List the files prepared for the next ghost commit.\n"
+        "A = added, M = modified, D = deleted.",
+        "",
+    )
 
     # diff
-    sub.add_parser("diff", help="Show unified diff of staged changes")
+    command("diff", "Show the changes prepared for the next ghost commit, line by line.", "")
 
     # commit
-    p_commit = sub.add_parser("commit", help="Create a commit from staged changes")
+    p_commit = command(
+        "commit",
+        "Create a commit from the prepared changes and print its ID.\n"
+        "Your current branch does not move. Use the ID with 'push' or 'apply'.",
+        ' -m "Update report"',
+    )
     p_commit.add_argument("-m", "--message", required=True, help="Commit message")
     p_commit.add_argument("--author", help='Author as "Name <email>"')
 
     # push
-    p_push = sub.add_parser("push", help="Push a ghost commit to origin")
-    p_push.add_argument("commit", help="Commit SHA to push")
+    p_push = command(
+        "push",
+        "Send a commit to a branch on origin. Never forced: if the branch has moved on,\n"
+        "the push is refused and nothing is lost.",
+        " 1a2b3c4 main",
+    )
+    p_push.add_argument("commit", help="Commit ID printed by 'commit'")
     p_push.add_argument("ref", nargs="?", default="HEAD", help="Remote branch (default: the current one)")
 
     # apply
-    p_apply = sub.add_parser("apply", help="Materialize a ghost commit into the working tree")
-    p_apply.add_argument("commit", help="Commit SHA to apply")
+    p_apply = command(
+        "apply",
+        "Copy a commit's changes into your working folder and git's staging area.\n"
+        "The only command that changes your files. It refuses to overwrite local work.",
+        " 1a2b3c4",
+    )
+    p_apply.add_argument("commit", help="Commit ID printed by 'commit'")
 
     # reset
-    sub.add_parser("reset", help="Discard all staged changes")
+    command("reset", "Discard everything prepared for the next ghost commit. Your files stay.", "")
 
     args = parser.parse_args()
+    if args.command is None:
+        parser.print_help()
+        sys.exit(2)
     repo = Path(args.repo)
     base = getattr(args, "base", None)
     session = os.environ.get("GIT_GHOST_SESSION") or "default"

@@ -159,3 +159,26 @@ def test_failed_add_does_not_pin_an_old_base(repo: Path):
     ghost(repo, "add-content", "x", "x.txt")
     sha = ghost(repo, "commit", "-m", "x").strip()
     assert git(repo, "rev-parse", f"{sha}^") == git(repo, "rev-parse", "HEAD")
+
+
+COMMANDS = ["add", "add-content", "remove", "reset", "status", "diff", "commit", "push", "apply"]
+
+
+def test_no_command_shows_the_help(tmp_path: Path):
+    result = subprocess.run(
+        [sys.executable, "-m", "git_ghost"],
+        cwd=tmp_path, capture_output=True, text=True,
+        env={**os.environ, "PYTHONPATH": str(ROOT)},
+    )
+    assert result.returncode == 2    # still an error for a script
+    assert result.stderr == ""
+    assert result.stdout == ghost(tmp_path, "--help")
+    listed = [line.split()[0] for line in result.stdout.splitlines() if line.startswith("  ")]
+    assert [name for name in listed if name in COMMANDS] == COMMANDS
+
+
+@pytest.mark.parametrize("command", COMMANDS)
+def test_every_command_explains_itself(tmp_path: Path, command: str):
+    out = ghost(tmp_path, command, "--help")
+    assert out.startswith(f"usage: git-ghost {command} ")
+    assert f"example:\n  git-ghost {command}" in out
