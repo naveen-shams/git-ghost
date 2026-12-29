@@ -3,7 +3,7 @@ requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "git-ghost"
+name = "git-ghost-cli"
 version = "1.0.0"
 description = "Atomic, working-tree-free git commits using plumbing commands"
 readme = "README.md"
@@ -23,6 +23,10 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
     "Topic :: Software Development :: Version Control :: Git",
 ]
+
+[project.urls]
+Homepage = "https://github.com/naveen-shams/git-ghost"
+Issues = "https://github.com/naveen-shams/git-ghost/issues"
 
 [project.scripts]
 git-ghost = "git_ghost.cli:main"
