@@ -53,6 +53,7 @@ def main() -> None:
         epilog=EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
+    parser.color = False    # Python 3.14 colors the help
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument(
         "-C", "--repo",
@@ -66,13 +67,15 @@ def main() -> None:
     )
 
     def command(name: str, description: str, example: str, **kwargs) -> argparse.ArgumentParser:
-        return sub.add_parser(
+        command_parser = sub.add_parser(
             name,
             description=description,
             epilog=f"example:\n  git-ghost {name}{example}",
             formatter_class=argparse.RawDescriptionHelpFormatter,
             **kwargs,
         )
+        command_parser.color = False
+        return command_parser
 
     staging = argparse.ArgumentParser(add_help=False)
     staging.add_argument("--base", help="Commit or branch to build on (default: HEAD)")

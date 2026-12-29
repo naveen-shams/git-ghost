@@ -182,3 +182,8 @@ def test_every_command_explains_itself(tmp_path: Path, command: str):
     out = ghost(tmp_path, command, "--help")
     assert out.startswith(f"usage: git-ghost {command} ")
     assert f"example:\n  git-ghost {command}" in out
+
+
+@pytest.mark.parametrize("command", [[], ["add"]])
+def test_help_is_plain_text(tmp_path: Path, command: list[str]):
+    assert "\x1b" not in ghost(tmp_path, *command, "--help", FORCE_COLOR="1")
