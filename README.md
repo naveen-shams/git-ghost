@@ -20,11 +20,11 @@ Commit and push files without changing your checkout. The files in your folder, 
 
 You need Python 3.10 or newer, and git 2.30 or newer on your PATH. There are no other dependencies.
 
-Download this repository, open its folder, and run:
-
 ```bash
-pip install .
+pip install git+https://github.com/naveen-shams/git-ghost
 ```
+
+git-ghost is not on PyPI. The similarly named `gitghost` package there is a different tool.
 
 ## Usage
 
